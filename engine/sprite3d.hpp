@@ -46,6 +46,7 @@ private:
     float *triangleUvs;
     uint16_t uvTriangleCount;
     uint16_t *textureData;
+    bool textureShared;
     uint32_t texturePsramAddress;
     uint16_t textureWidth;
     uint16_t textureHeight;
