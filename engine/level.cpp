@@ -24,10 +24,12 @@ Level::Level()
       spriteWorldTriangles(nullptr),
       spriteTriangleDepths(nullptr),
       spriteTriangleCapacity(0),
-      textureCacheBuffer(nullptr),
-      textureCacheAddress(0),
-      textureCacheWidth(0),
-      textureCacheHeight(0),
+      textureCacheBuffer{},
+      textureCacheAddress{},
+      textureCacheWidth{},
+      textureCacheHeight{},
+      textureCacheRecency{},
+      textureCacheCounter(0),
       shadowColor(0),
       cam_last(Vector(0, 0)),
       cam_last_valid(false),
@@ -50,10 +52,12 @@ Level::Level(const char *name, const Vector &size, Game *game, CallbackLevel sta
       spriteWorldTriangles(nullptr),
       spriteTriangleDepths(nullptr),
       spriteTriangleCapacity(0),
-      textureCacheBuffer(nullptr),
-      textureCacheAddress(0),
-      textureCacheWidth(0),
-      textureCacheHeight(0),
+      textureCacheBuffer{},
+      textureCacheAddress{},
+      textureCacheWidth{},
+      textureCacheHeight{},
+      textureCacheRecency{},
+      textureCacheCounter(0),
       shadowColor(0),
       cam_last(Vector(0, 0)),
       cam_last_valid(false),
@@ -99,11 +103,13 @@ void Level::clear()
     ENGINE_MEM_FREE(spriteTriangleDepths);
     spriteTriangleDepths = nullptr;
     spriteTriangleCapacity = 0;
-    ENGINE_MEM_FREE(textureCacheBuffer);
-    textureCacheBuffer = nullptr;
-    textureCacheAddress = 0;
-    textureCacheWidth = 0;
-    textureCacheHeight = 0;
+    for (size_t slot = 0; slot < ENGINE_TEXTURE_CACHE_SLOTS; slot++)
+    {
+        ENGINE_MEM_FREE(textureCacheBuffer[slot]);
+        textureCacheBuffer[slot] = nullptr;
+        textureCacheAddress[slot] = 0xFFFFFFFFu;
+    }
+    textureCacheCounter = 0;
 }
 
 // Get list of collisions for a given entity
@@ -832,14 +838,31 @@ void Level::render3DSprite(const Sprite3D *sprite3d, Draw *draw, const Vector &p
 #ifdef ENGINE_LCD_TEXTURED_TRIANGLE
     if (has_texture && !texture)
     {
-        // reuse cached copy where possible
+        // cached copy per texture address
         const uint32_t texture_address = sprite3d->getTexturePsramAddress();
-        if (textureCacheAddress == texture_address &&
-            textureCacheWidth == texture_width &&
-            textureCacheHeight == texture_height)
-            texture = textureCacheBuffer;
+        uint16_t cache_slot = 0;
+        bool cache_hit = false;
+        for (uint16_t slot = 0; slot < ENGINE_TEXTURE_CACHE_SLOTS; ++slot)
+        {
+            if (textureCacheAddress[slot] == texture_address &&
+                textureCacheWidth[slot] == texture_width &&
+                textureCacheHeight[slot] == texture_height)
+            {
+                cache_slot = slot;
+                cache_hit = true;
+                break;
+            }
+        }
+        if (cache_hit)
+        {
+            texture = textureCacheBuffer[cache_slot];
+            textureCacheRecency[cache_slot] = ++textureCacheCounter;
+        }
         else
         {
+            for (uint16_t slot = 1; slot < ENGINE_TEXTURE_CACHE_SLOTS; ++slot)
+                if (textureCacheRecency[slot] < textureCacheRecency[cache_slot])
+                    cache_slot = slot;
             const size_t pixel_count = static_cast<size_t>(texture_width) * texture_height;
             if (pixel_count <= static_cast<size_t>(-1) / sizeof(uint16_t))
             {
@@ -847,11 +870,12 @@ void Level::render3DSprite(const Sprite3D *sprite3d, Draw *draw, const Vector &p
                 uint16_t *buffer = static_cast<uint16_t *>(ENGINE_MEM_MALLOC(texture_size));
                 if (buffer && sprite3d->getTexture(buffer, texture_size))
                 {
-                    ENGINE_MEM_FREE(textureCacheBuffer);
-                    textureCacheBuffer = buffer;
-                    textureCacheAddress = texture_address;
-                    textureCacheWidth = texture_width;
-                    textureCacheHeight = texture_height;
+                    ENGINE_MEM_FREE(textureCacheBuffer[cache_slot]);
+                    textureCacheBuffer[cache_slot] = buffer;
+                    textureCacheAddress[cache_slot] = texture_address;
+                    textureCacheWidth[cache_slot] = texture_width;
+                    textureCacheHeight[cache_slot] = texture_height;
+                    textureCacheRecency[cache_slot] = ++textureCacheCounter;
                     texture = buffer;
                 }
                 else
