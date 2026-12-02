@@ -669,6 +669,35 @@ bool Sprite3D::fromTexturePath(const char *path, uint16_t width, uint16_t height
 #endif
 }
 
+bool Sprite3D::shareTexture(const Sprite3D *source)
+{
+    if (!source || !source->hasTexture())
+        return false;
+
+    const uint16_t *pixels = nullptr;
+    uint16_t width = 0;
+    uint16_t height = 0;
+    source->getTexture(pixels, width, height);
+#ifdef ENGINE_USE_PSRAM
+    if (!pixels && !psramAllowed)
+        return false;
+#endif
+    if (textureData)
+        ENGINE_MEM_FREE(textureData);
+    textureData = const_cast<uint16_t *>(pixels);
+    texturePsramAddress = pixels ? 0xFFFFFFFFu : source->getTexturePsramAddress();
+    textureWidth = width;
+    textureHeight = height;
+#ifdef ENGINE_USE_PSRAM
+    if (!pixels && !psramRetained)
+    {
+        TrianglePSRAM::retain();
+        psramRetained = true;
+    }
+#endif
+    return true;
+}
+
 bool Sprite3D::getTriangleUVs(uint16_t index, float uv[6]) const
 {
     if (!uv || !triangleUvs || index >= uvTriangleCount || uvTriangleCount != triangle_count)

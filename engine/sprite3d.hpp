@@ -113,6 +113,7 @@ public:
     void setScale(float scale) { scale_factor = scale; }
     void setDepthSortEnabled(bool enabled) { depthSortEnabled = enabled; }
     void setWireframe(bool wireframe);
+    bool shareTexture(const Sprite3D *source);
     bool toPath(const char *path) const;
     bool isDepthSortEnabled() const { return depthSortEnabled; }
     bool updateTriangle(uint16_t index, const Triangle3D &triangle);
