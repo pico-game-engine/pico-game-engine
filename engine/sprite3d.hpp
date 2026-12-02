@@ -86,6 +86,7 @@ public:
     bool fromTexturePath(const char *path, uint16_t width, uint16_t height);
     bool getTexture(const uint16_t *&pixels, uint16_t &width, uint16_t &height) const;
     bool getTexture(void *buffer, size_t buffer_size) const;
+    uint32_t getTexturePsramAddress() const { return texturePsramAddress; }
     Vector getPosition() const { return position; }
     bool getTriangle(uint16_t index, Triangle3D &out) const;
     bool getTriangle(uint16_t index, float &x1, float &y1, float &z1,
