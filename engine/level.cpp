@@ -105,7 +105,8 @@ void Level::clear()
     spriteTriangleCapacity = 0;
     for (size_t slot = 0; slot < ENGINE_TEXTURE_CACHE_SLOTS; slot++)
     {
-        ENGINE_MEM_FREE(textureCacheBuffer[slot]);
+        if (textureCacheBuffer[slot])
+            ENGINE_MEM_FREE(textureCacheBuffer[slot]);
         textureCacheBuffer[slot] = nullptr;
         textureCacheAddress[slot] = 0xFFFFFFFFu;
     }
