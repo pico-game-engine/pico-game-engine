@@ -53,6 +53,7 @@ Game::~Game()
         ENGINE_MEM_DELETE camera;
         camera = nullptr;
     }
+    draw = nullptr;
 }
 
 void Game::clamp(float &value, float min, float max)
