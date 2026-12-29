@@ -13,7 +13,8 @@ Game::Game(
     Camera *cameraContext,
     CallbackVoid start,
     CallbackVoid stop,
-    CallbackVoid update)
+    CallbackVoid update,
+    Sound *sound)
     : name(name),
       levels{nullptr},
       current_level(nullptr),
@@ -29,7 +30,8 @@ Game::Game(
       _start(start),
       _stop(stop),
       _update(update),
-      should_stop(false)
+      should_stop(false),
+      sound(sound == nullptr ? ENGINE_MEM_NEW Sound() : sound)
 {
     for (int i = 0; i < MAX_LEVELS; i++)
     {
@@ -56,6 +58,11 @@ Game::~Game()
         camera = nullptr;
     }
     draw = nullptr;
+    if (sound != nullptr)
+    {
+        ENGINE_MEM_DELETE sound;
+        sound = nullptr;
+    }
 }
 
 void Game::clamp(float &value, float min, float max)
