@@ -17,19 +17,19 @@ Game::Game(
     : name(name),
       levels{nullptr},
       current_level(nullptr),
-      draw(draw),
       input(-1),
-      camera(cameraContext == nullptr ? ENGINE_MEM_NEW Camera() : cameraContext),
       pos(0, 0),
       old_pos(0, 0),
       size(size),
       is_active(false),
       bg_color(bg_color),
       fg_color(fg_color),
+      should_stop(false),
       _start(start),
       _stop(stop),
       _update(update),
-      should_stop(false)
+      camera(cameraContext == nullptr ? ENGINE_MEM_NEW Camera() : cameraContext),
+      draw(draw)
 {
     for (int i = 0; i < MAX_LEVELS; i++)
     {
