@@ -24,19 +24,19 @@ public:
 
     virtual ~Game();
 
-    void clamp(float &value, float min, float max);    // Clamp a value between a lower and upper bound.
-    Camera *getCamera() const { return camera; };      // Get current camera
-    Draw *getDraw() const { return draw; };            // Get the draw object for rendering
-    Sound getSound() const noexcept { return sound; }; // Get the sound system
-    void level_add(Level *level);                      // Add a level to the game
-    void level_remove(Level *level);                   // Remove a level from the game
-    void level_switch(const char *name);               // Switch to a level by name
-    void level_switch(int index);                      // Switch to a level by index
-    virtual void render(bool clamp = false);           // Called every frame to render the game
-    void setCamera(const Camera &cameraContext);       // Set the current camera
-    virtual void start();                              // Called when the game starts
-    virtual void stop();                               // Called when the game stops
-    virtual void update();                             // Called every frame to update the game
+    void clamp(float &value, float min, float max); // Clamp a value between a lower and upper bound.
+    Camera *getCamera() const { return camera; };   // Get current camera
+    Draw *getDraw() const { return draw; };         // Get the draw object for rendering
+    Sound *getSound() const { return sound; };      // Get the sound system
+    void level_add(Level *level);                   // Add a level to the game
+    void level_remove(Level *level);                // Remove a level from the game
+    void level_switch(const char *name);            // Switch to a level by name
+    void level_switch(int index);                   // Switch to a level by index
+    virtual void render(bool clamp = false);        // Called every frame to render the game
+    void setCamera(const Camera &cameraContext);    // Set the current camera
+    virtual void start();                           // Called when the game starts
+    virtual void stop();                            // Called when the game stops
+    virtual void update();                          // Called every frame to update the game
 
     const char *name;          // Name of the game
     Level *levels[MAX_LEVELS]; // Array of levels
@@ -56,5 +56,5 @@ private:
     CallbackVoid _update; // Callback function for when the game updates
     Camera *camera;       // Camera context
     Draw *draw;           // Draw object for rendering
-    Sound sound;          // The sound system.
+    Sound *sound;         // The sound system.
 };

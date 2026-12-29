@@ -29,7 +29,8 @@ Game::Game(
       _stop(stop),
       _update(update),
       camera(cameraContext == nullptr ? ENGINE_MEM_NEW Camera() : cameraContext),
-      draw(draw)
+      draw(draw),
+      sound(ENGINE_MEM_NEW Sound())
 {
     for (int i = 0; i < MAX_LEVELS; i++)
     {
@@ -56,6 +57,11 @@ Game::~Game()
         camera = nullptr;
     }
     draw = nullptr;
+    if (sound != nullptr)
+    {
+        ENGINE_MEM_DELETE sound;
+        sound = nullptr;
+    }
 }
 
 void Game::clamp(float &value, float min, float max)
@@ -215,6 +221,9 @@ void Game::update()
     {
         return;
     }
+
+    if (sound)
+        sound->tick();
 
     if (this->_update)
         this->_update();
