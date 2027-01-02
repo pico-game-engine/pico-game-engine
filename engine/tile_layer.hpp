@@ -7,15 +7,22 @@
 // Non-owning, row-major map. Zero leaves the destination unchanged.
 class TileLayer
 {
+public:
+    // Direct passes slices of the tile bank to cheap memory blitters.
+    // Batched reduces calls to display drivers with high transfer overhead.
+    enum class BlitMode : uint8_t { Batched, Direct };
+
 private:
     const uint8_t *cells;
     uint16_t columns;
     uint16_t rows;
     uint8_t tileSize;
+    BlitMode mode;
 
 public:
-    TileLayer(const uint8_t *cells, size_t cellCount, uint16_t columns, uint16_t rows, uint8_t tileSize)
-        : cells(cells), columns(columns), rows(rows), tileSize(tileSize)
+    TileLayer(const uint8_t *cells, size_t cellCount, uint16_t columns, uint16_t rows, uint8_t tileSize,
+              BlitMode mode = BlitMode::Batched)
+        : cells(cells), columns(columns), rows(rows), tileSize(tileSize), mode(mode)
     {
         if (!columns || !rows || !tileSize || cellCount / columns < rows)
             this->cells = nullptr;
@@ -83,8 +90,11 @@ public:
                 }
                 // Never batch across a hole in the map.
                 const int32_t start = col++;
-                while (col < end && line[col] && line[col] <= tileCount)
-                    ++col;
+                if (mode == BlitMode::Batched)
+                {
+                    while (col < end && line[col] && line[col] <= tileCount)
+                        ++col;
+                }
                 const int32_t dst = x + start * size;
                 const int32_t skip = dst < left ? left - dst : 0;
                 const int32_t width = smaller(x + col * size, right) - dst - skip;
@@ -93,6 +103,13 @@ public:
                     // A single, horizontally intact tile is already packed.
                     const Pixel *src = tiles + (line[start] - 1) * area + sy * size;
                     draw.image(dst, y + sy, src, size, stop - sy);
+                    continue;
+                }
+                if (mode == BlitMode::Direct)
+                {
+                    const Pixel *src = tiles + (line[start] - 1) * area + skip;
+                    for (int32_t i = sy; i < stop; ++i)
+                        drawSpans(draw, src + i * size, width, dst + skip, y + i, transparent);
                     continue;
                 }
                 for (int32_t i = sy; i < stop; ++i)
@@ -104,6 +121,30 @@ public:
 
 private:
     static int32_t smaller(int32_t a, int32_t b) { return a < b ? a : b; }
+
+    // Draw has no source stride. For cropped or keyed tiles, pass visible
+    // spans of the original bank directly to the blitter.
+    template <typename Pixel>
+    static void drawSpans(Draw &draw, const Pixel *src, int32_t width,
+                          int32_t x, int32_t y, int32_t transparent)
+    {
+        if (transparent < 0)
+        {
+            draw.image(x, y, src, width, 1);
+            return;
+        }
+        int32_t i = 0;
+        while (i < width)
+        {
+            while (i < width && src[i] == transparent)
+                ++i;
+            const int32_t start = i;
+            while (i < width && src[i] != transparent)
+                ++i;
+            if (start < i)
+                draw.image(x + start, y, src + start, i - start, 1);
+        }
+    }
 
     template <typename Pixel>
     static void drawRow(Draw &draw, const Pixel *tiles, const uint8_t *ids, int32_t size,

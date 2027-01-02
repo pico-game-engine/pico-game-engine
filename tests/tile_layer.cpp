@@ -19,6 +19,7 @@ static constexpr int width = 13, height = 9;
 static int displayWidth = width;
 static uint16_t screen[height][320];
 static int calls;
+static const void *expectedSource;
 Draw::Draw() = default;
 Draw::~Draw() = default;
 Vector Draw::getDisplaySize() const noexcept { return Vector(displayWidth, height); }
@@ -27,6 +28,8 @@ template <typename Pixel>
 static void blit(int x, int y, const Pixel *src, int w, int h)
 {
     CHECK(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= displayWidth && y + h <= height);
+    if (expectedSource)
+        CHECK(src == expectedSource);
     ++calls;
     for (int v = 0; v < h; ++v)
         for (int u = 0; u < w; ++u)
@@ -37,10 +40,10 @@ void Draw::image(uint16_t x, uint16_t y, const uint8_t *p, uint16_t w, uint16_t 
 void Draw::image(uint16_t x, uint16_t y, const uint16_t *p, uint16_t w, uint16_t h) { blit(x, y, p, w, h); }
 
 template <typename Pixel>
-static void checkScroll(Draw &draw)
+static void checkScroll(Draw &draw, TileLayer::BlitMode mode)
 {
     const uint8_t ids[] = {1, 0, 8, 9, 127, 128, 254, 255, 3, 5, 6, 7};
-    const TileLayer layer(ids, sizeof(ids), 4, 3, 4);
+    const TileLayer layer(ids, sizeof(ids), 4, 3, 4, mode);
     Pixel tiles[255 * 16];
     for (int i = 0; i < 255 * 16; ++i)
         tiles[i] = (Pixel)(i * 13 + 1);
@@ -64,10 +67,10 @@ static void checkScroll(Draw &draw)
 }
 
 template <typename Pixel>
-static void checkRegions(Draw &draw)
+static void checkRegions(Draw &draw, TileLayer::BlitMode mode)
 {
     const uint8_t cells[] = {1, 0, 2, 3, 1, 2, 1, 2};
-    const TileLayer layer(cells, sizeof(cells), 4, 2, 4);
+    const TileLayer layer(cells, sizeof(cells), 4, 2, 4, mode);
     Pixel bank[32];
     for (int i = 0; i < 32; ++i)
         bank[i] = (Pixel)(i % 5);
@@ -160,13 +163,41 @@ static void checkBatching(Draw &draw)
     displayWidth = width;
 }
 
+template <typename Pixel>
+static void checkDirect(Draw &draw)
+{
+    const uint8_t cells[] = {1, 1, 0};
+    const Pixel bank[] = {1, 2, 3, 4, 0, 5, 6, 0, 7, 8, 9, 10, 11, 12, 13, 14};
+    TileLayer layer(cells, sizeof(cells), 3, 1, 4, TileLayer::BlitMode::Direct);
+
+    // Adjacent intact tiles should reuse the same bank address without packing.
+    calls = 0;
+    expectedSource = bank;
+    layer.render(draw, bank, 16);
+    CHECK(calls == 2);
+    calls = 0;
+    expectedSource = bank + 5;
+    layer.renderRegion(draw, bank, 16, {1, 1, 2, 1});
+    CHECK(calls == 1);
+    calls = 0;
+    layer.renderRegion(draw, bank, 16, {0, 1, 8, 1}, 0, 0, 0);
+    CHECK(calls == 2);
+    expectedSource = nullptr;
+}
+
 int main()
 {
     Draw draw;
-    checkScroll<uint8_t>(draw);
-    checkScroll<uint16_t>(draw);
-    checkRegions<uint8_t>(draw);
-    checkRegions<uint16_t>(draw);
+    const TileLayer::BlitMode modes[] = {TileLayer::BlitMode::Batched, TileLayer::BlitMode::Direct};
+    for (auto mode : modes)
+    {
+        checkScroll<uint8_t>(draw, mode);
+        checkScroll<uint16_t>(draw, mode);
+        checkRegions<uint8_t>(draw, mode);
+        checkRegions<uint16_t>(draw, mode);
+    }
+    checkDirect<uint8_t>(draw);
+    checkDirect<uint16_t>(draw);
     checkBatching<uint8_t>(draw);
     checkBatching<uint16_t>(draw);
 
