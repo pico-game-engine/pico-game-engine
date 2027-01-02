@@ -150,26 +150,51 @@ A C++ wrapper over all LCD macros. All drawing methods accept either a `Vector` 
 Available operations: `fillScreen`, `pixel`, `line`, `circle`, `fillCircle`, `rectangle`, `fillRectangle`, `triangle`, `fillTriangle`, `image` (8-bit and 16-bit), `text`, `swap`.
 
 #### `TileLayer`
-Include `engine/tile_layer.hpp` to draw a scrolling grid of square tiles. Each row runs left to right. One byte stores each cell. ID 0 leaves the screen unchanged, and IDs 1–255 select consecutive tiles in a packed bitmap bank. Each tile contains its own rows of opaque 8-bit or RGB565 pixels.
+Include `engine/tile_layer.hpp` to draw a scrolling grid of square tiles. Each cell occupies one byte in row-major order. ID 0 leaves the destination untouched. IDs 1–255 select consecutive tiles in a packed 8-bit or RGB565 bank. Store each complete tile in row order before starting the next one.
+
+This example draws a background, lets `Level` render the actors, then draws a foreground with holes. By default `Level::render` clears the display and swaps buffers. Use `setClearAllowed(false)` for the actor pass so the background survives and only the finished frame is presented.
 
 ```cpp
+#include "engine/game.hpp"
 #include "engine/tile_layer.hpp"
 
-void drawFloor(Draw &draw, int32_t cameraX)
+class Garden : public Level
 {
-    static const uint8_t cells[] = {1, 2, 0, 1, 2, 1};
-    static const uint16_t art[] = {
-        0xffff, 0x07e0, 0x07e0, 0xffff, // tile 1, 2 x 2 pixels
-        0x001f, 0x001f, 0x001f, 0x001f  // tile 2
-    };
-    TileLayer floor(cells, sizeof(cells), 3, 2, 2); // columns, rows, tile size
-    floor.render(draw, art, sizeof(art) / sizeof(art[0]), -cameraX, 0);
-}
+public:
+    using Level::Level;
+    int32_t offsetX = 0; // Screen position of the map origin. Move left to scroll right.
+
+    void render(Game *game, bool clamp = false) override
+    {
+        static const uint8_t back[] = {1, 1, 1, 1, 1, 1};
+        static const uint8_t front[] = {0, 0, 0, 2, 0, 2};
+        static const uint16_t art[] = {
+            0xffff, 0x07e0, 0x07e0, 0xffff, // tile 1, 2 x 2 pixels
+            0, 0x001f, 0x001f, 0            // tile 2
+        };
+        constexpr size_t pixels = sizeof(art) / sizeof(art[0]);
+        TileLayer sky(back, sizeof(back), 3, 2, 2); // columns, rows, tile size
+        TileLayer fence(front, sizeof(front), 3, 2, 2);
+        Draw &draw = *game->getDraw();
+        const bool present = isClearAllowed();
+        if (present)
+            draw.fillScreen(game->bg_color);
+        sky.render(draw, art, pixels, offsetX / 2, 0);
+        setClearAllowed(false);
+        Level::render(game, clamp);
+        setClearAllowed(present);
+        fence.render(draw, art, pixels, offsetX, 0, 0); // skip pixel value 0
+        if (present)
+            draw.swap();
+    }
+};
 ```
 
-The layer borrows its cells. Keep them alive for as long as you use the layer. `tileAt(column, row)` uses zero-based coordinates and returns 0 outside the map. A short cell buffer or a zero dimension makes the layer empty.
+The layer borrows the map. Keep it alive while the layer is in use. `tileAt(column, row)` uses zero-based coordinates and returns 0 outside the map. A short map or zero dimension makes the layer empty. Pass the bank length in **pixels**. Missing and incomplete tiles are skipped.
 
-Pass the number of **pixels** in the bank and the screen position of the top-left map corner to `render`. Missing or incomplete tiles are skipped. The renderer clips to the display and allocates no heap memory. Draw a distant layer at half the horizontal offset, then draw the floor and actors at the full offset for parallax. Call `swap()` after the whole frame is ready.
+Pixels are opaque by default, including black. The optional last argument is a transparent color key, compared in the source format before display conversion. Use a reserved value if the artwork needs both black and transparent pixels. Adjacent pixels share a stack buffer of up to 120 pixels (120 bytes for 8-bit or 240 bytes for RGB565). The layer allocates no heap memory. The display backend must consume or copy each batch before returning from the blit.
+
+**Partial redraws.** On a retained framebuffer, skip drawing when nothing changed. For a moving actor, restore the background over the union of the old and new bounds, draw affected actors, then restore the foreground over the same area. For example, `fence.renderRegion(draw, art, pixels, {8, 4, 16, 12}, offsetX, 0, 0)` repaints only the intersection with the 16 × 12 screen rectangle at (8, 4). An empty region draws nothing. Repaint the full view after a camera move, a clear or a buffer change unless the destination already contains the correct pixels elsewhere.
 
 #### `Image`
 A 2D bitmap sprite backed by an in-memory pointer or a file path. Supports 8-bit palette and 16-bit RGB565 formats.

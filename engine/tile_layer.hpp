@@ -1,6 +1,7 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include "draw.hpp"
 
 // Non-owning, row-major map. Zero leaves the destination unchanged.
@@ -27,52 +28,128 @@ public:
         return cells[(size_t)row * columns + column];
     }
 
-    // Packed square tiles, starting with ID 1. pixelCount counts pixels,
-    // not bytes. The two Draw::image overloads accept uint8_t and uint16_t.
-    template <typename Pixel>
-    void render(Draw &draw, const Pixel *tiles, size_t pixelCount, int32_t x = 0, int32_t y = 0) const
+    struct Region
     {
-        if (!cells || !tiles)
+        uint16_t x, y, width, height; // Display pixels, independent of the layer offset.
+    };
+
+    // Packed square tiles, starting with ID 1. Count pixels, not bytes.
+    // The optional key is compared before any display color conversion.
+    template <typename Pixel>
+    void render(Draw &draw, const Pixel *tiles, size_t pixelCount,
+                int32_t x = 0, int32_t y = 0, int32_t transparent = -1) const
+    {
+        renderRegion(draw, tiles, pixelCount, {0, 0, UINT16_MAX, UINT16_MAX}, x, y, transparent);
+    }
+
+    // Only the caller knows which parts of a shared framebuffer are intact.
+    // An empty dirty rectangle does no work, even if the layer has moved.
+    template <typename Pixel>
+    void renderRegion(Draw &draw, const Pixel *tiles, size_t pixelCount, Region region,
+                      int32_t x = 0, int32_t y = 0, int32_t transparent = -1) const
+    {
+        if (!cells || !tiles || !region.width || !region.height)
             return;
         const Vector screen = draw.getDisplaySize();
-        const int32_t width = (int32_t)screen.x;
-        const int32_t height = (int32_t)screen.y;
+        const int32_t left = region.x, top = region.y;
+        const int32_t right = smaller((int32_t)screen.x, left + region.width);
+        const int32_t bottom = smaller((int32_t)screen.y, top + region.height);
         const int32_t size = tileSize;
-        if (x >= width || y >= height || x <= -size * columns || y <= -size * rows)
+        // Reject extreme offsets before subtracting them from screen coordinates.
+        if (left >= right || top >= bottom || x >= right || y >= bottom ||
+            x <= left - size * columns || y <= top - size * rows)
             return;
 
         const size_t area = (size_t)size * size;
         const size_t tileCount = pixelCount / area;
-        // Skip hidden rows and columns before walking the visible rectangle.
-        const int32_t firstColumn = x < 0 ? -x / size : 0;
-        const int32_t firstRow = y < 0 ? -y / size : 0;
-        x += firstColumn * size;
+        if (!tileCount)
+            return;
+        const int32_t first = x < left ? (left - x) / size : 0;
+        const int32_t end = smaller(columns, (right - x + size - 1) / size);
+        const int32_t firstRow = y < top ? (top - y) / size : 0;
         y += firstRow * size;
-        for (int32_t row = firstRow; row < rows && y < height; ++row, y += size)
+        for (int32_t row = firstRow; row < rows && y < bottom; ++row, y += size)
         {
             const uint8_t *line = cells + (size_t)row * columns;
-            const int32_t top = y < 0 ? -y : 0;
-            const int32_t bottom = y + size > height ? height - y : size;
-            int32_t dstX = x;
-            for (int32_t col = firstColumn; col < columns && dstX < width; ++col, dstX += size)
+            const int32_t sy = y < top ? top - y : 0;
+            const int32_t stop = smaller(size, bottom - y);
+            int32_t col = first;
+            while (col < end)
             {
-                const uint8_t id = line[col];
-                if (!id || id > tileCount)
-                    continue;
-                const Pixel *src = tiles + (id - 1) * area + top * size;
-                if (dstX >= 0 && dstX + size <= width)
+                if (!line[col] || line[col] > tileCount)
                 {
-                    draw.image(dstX, y + top, src, size, bottom - top);
+                    ++col;
                     continue;
                 }
-
-                // The driver accepts packed rectangles with no source stride.
-                // Only tiles cut by the left or right edge need row blits.
-                const int32_t left = dstX < 0 ? -dstX : 0;
-                const int32_t right = dstX + size > width ? width - dstX : size;
-                for (int32_t i = top; i < bottom; ++i, src += size)
-                    draw.image(dstX + left, y + i, src + left, right - left, 1);
+                // Never batch across a hole in the map.
+                const int32_t start = col++;
+                while (col < end && line[col] && line[col] <= tileCount)
+                    ++col;
+                const int32_t dst = x + start * size;
+                const int32_t skip = dst < left ? left - dst : 0;
+                const int32_t width = smaller(x + col * size, right) - dst - skip;
+                if (transparent < 0 && width == size && !skip)
+                {
+                    // A single, horizontally intact tile is already packed.
+                    const Pixel *src = tiles + (line[start] - 1) * area + sy * size;
+                    draw.image(dst, y + sy, src, size, stop - sy);
+                    continue;
+                }
+                for (int32_t i = sy; i < stop; ++i)
+                    drawRow(draw, tiles + i * size, line + start, size, skip, width,
+                            dst + skip, y + i, transparent);
             }
         }
+    }
+
+private:
+    static int32_t smaller(int32_t a, int32_t b) { return a < b ? a : b; }
+
+    template <typename Pixel>
+    static void drawRow(Draw &draw, const Pixel *tiles, const uint8_t *ids, int32_t size,
+                        int32_t skip, int32_t width, int32_t x, int32_t y, int32_t transparent)
+    {
+        // Bound stack use even on wide displays. A full batch fits one
+        // PicoCalc RGB332 framebuffer transfer after driver conversion.
+        constexpr int32_t capacity = 120;
+        Pixel pixels[capacity];
+        int32_t used = 0;
+        const auto flush = [&]() {
+            if (used)
+                draw.image(x - used, y, pixels, used, 1);
+            used = 0;
+        };
+
+        while (width > 0)
+        {
+            const Pixel *src = tiles + (*ids - 1) * size * size + skip;
+            const int32_t count = smaller(smaller(size - skip, width), capacity - used);
+            if (transparent < 0)
+            {
+                memcpy(pixels + used, src, count * sizeof(Pixel));
+                used += count;
+                x += count;
+            }
+            else
+            {
+                for (int32_t i = 0; i < count; ++i, ++x)
+                {
+                    if (src[i] == transparent)
+                        flush();
+                    else
+                        pixels[used++] = src[i];
+                }
+            }
+            if (used == capacity)
+                flush();
+            width -= count;
+            skip += count;
+            if (skip == size)
+            {
+                ++ids;
+                skip = 0;
+            }
+        }
+        flush();
     }
 };
