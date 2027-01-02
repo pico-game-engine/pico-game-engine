@@ -41,11 +41,11 @@ private:
     float rotation_y;
     float scale_factor;
     bool depthSortEnabled;
-    uint16_t triangle_capacity;
-    uint16_t triangle_count;
+    size_t triangle_capacity;
+    size_t triangle_count;
     Triangle3D *triangles;
     float *triangleUvs;
-    uint16_t uvTriangleCount;
+    size_t uvTriangleCount;
     uint16_t *textureData;
     bool textureShared;
     uint32_t texturePsramAddress;
@@ -68,9 +68,9 @@ private:
 #endif
     bool useStorage;
 
-    bool loadTriangle(uint16_t index, Triangle3D &out) const;
-    bool reserveExtra(uint16_t extra);
-    bool storeTriangle(uint16_t index, const Triangle3D &triangle);
+    bool loadTriangle(size_t index, Triangle3D &out) const;
+    bool reserveExtra(size_t extra);
+    bool storeTriangle(size_t index, const Triangle3D &triangle);
     void transformVertex(float x, float y, float z, float cos_a, float sin_a,
                          float &out_x, float &out_y, float &out_z) const;
 
@@ -102,19 +102,19 @@ public:
     bool getTexture(void *buffer, size_t buffer_size) const;
     uint32_t getTexturePsramAddress() const { return texturePsramAddress; }
     Vector getPosition() const { return position; }
-    bool getTriangle(uint16_t index, Triangle3D &out) const;
-    bool getTriangle(uint16_t index, float &x1, float &y1, float &z1,
+    bool getTriangle(size_t index, Triangle3D &out) const;
+    bool getTriangle(size_t index, float &x1, float &y1, float &z1,
                      float &x2, float &y2, float &z2,
                      float &x3, float &y3, float &z3, uint16_t &color, bool &wireframe) const;
-    bool getWorldTriangle(uint16_t index, Triangle3D &out) const;
-    bool getWorldTriangles(uint16_t first, Triangle3D *out, uint16_t count) const;
+    bool getWorldTriangle(size_t index, Triangle3D &out) const;
+    bool getWorldTriangles(size_t first, Triangle3D *out, size_t count) const;
 #ifdef ENGINE_USE_PSRAM
     bool getPsramAllowed() const { return psramAllowed; }
 #endif
     float getRotation() const { return rotation_y; }
     float getScale() const { return scale_factor; }
-    bool getTransformedTriangle(uint16_t index, const Vector &camera_pos, Triangle3D &out, float camera_height = 0.5f) const;
-    bool getTriangleUVs(uint16_t index, float uv[6]) const;
+    bool getTransformedTriangle(size_t index, const Vector &camera_pos, Triangle3D &out, float camera_height = 0.5f) const;
+    bool getTriangleUVs(size_t index, float uv[6]) const;
     bool getUseStorage() const { return useStorage; }
     bool hasTexture() const
     {
@@ -124,7 +124,7 @@ public:
         return (textureData != nullptr || texturePsramAddress != 0xFFFFFFFFu) && textureWidth > 0 && textureHeight > 0;
 #endif
     }
-    uint16_t getTriangleCount() const { return triangle_count; }
+    size_t getTriangleCount() const { return triangle_count; }
     SpriteType getType() const { return type; }
     bool initializeAsHouse(Vector pos, float width, float height, float rot, uint16_t color = 0x0000, bool wireframe = false);
     bool initializeAsHumanoid(Vector pos, float height, float rot, uint16_t color = 0x0000, bool wireframe = false);
@@ -132,7 +132,7 @@ public:
     bool initializeAsTree(Vector pos, float height, uint16_t color = 0x0000, bool wireframe = false);
     bool isActive() const { return active; }
     void positionSet(float x, float y, float z);
-    bool reserveTriangles(uint16_t count);
+    bool reserveTriangles(size_t count);
     void setActive(bool state) { active = state; }
     void setPosition(Vector pos) { position = pos; }
     void setRotation(float rot) { rotation_y = rot; }
@@ -148,8 +148,8 @@ public:
     bool shareStorageFile(const Sprite3D *source);
 #endif
     bool isDepthSortEnabled() const { return depthSortEnabled; }
-    bool updateTriangle(uint16_t index, const Triangle3D &triangle);
-    bool updateTriangle(uint16_t index, float x1, float y1, float z1,
+    bool updateTriangle(size_t index, const Triangle3D &triangle);
+    bool updateTriangle(size_t index, float x1, float y1, float z1,
                         float x2, float y2, float z2,
                         float x3, float y3, float z3, uint16_t color = 0x0000, bool wireframe = false);
 };

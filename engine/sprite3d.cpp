@@ -101,7 +101,7 @@ bool Sprite3D::bakeTransform()
     const float sin_a = sinf(rotation_y);
 
     Triangle3D t;
-    for (uint16_t i = 0; i < triangle_count; i++)
+    for (size_t i = 0; i < triangle_count; i++)
     {
         if (!loadTriangle(i, t))
             return false;
@@ -270,7 +270,7 @@ bool Sprite3D::createCylinder(float x, float y, float z, float radius, float hei
     if (segments > 6)
         segments = 6;
 
-    if (!reserveExtra((uint16_t)(segments * 2)))
+    if (!reserveExtra((size_t)(segments * 2)))
         return false;
 
     // Only side faces - no caps to save triangles
@@ -575,7 +575,7 @@ bool Sprite3D::fromPath(const char *path, bool wireframe)
         ENGINE_LOG_INFO("Sprite3D::fromPath failed to read triangle data from path: %s\n", path);
         return false;
     }
-    uint16_t count = (uint16_t)(file_size / sizeof(Triangle3D));
+    size_t count = (size_t)(file_size / sizeof(Triangle3D));
     if (count > ENGINE_MAX_TRIANGLES_PER_SPRITE)
         count = ENGINE_MAX_TRIANGLES_PER_SPRITE;
     if (count == 0)
@@ -629,10 +629,10 @@ bool Sprite3D::fromPath(const char *path, bool wireframe)
 #endif
     }
     triangle_count = count;
-    uint16_t done = 0;
+    size_t done = 0;
     while (done < count)
     {
-        uint16_t chunk_count = (uint16_t)(2048 / sizeof(Triangle3D));
+        size_t chunk_count = (size_t)(2048 / sizeof(Triangle3D));
         if (chunk_count > count - done)
             chunk_count = count - done;
         const size_t chunk_bytes = static_cast<size_t>(chunk_count) * sizeof(Triangle3D);
@@ -645,11 +645,11 @@ bool Sprite3D::fromPath(const char *path, bool wireframe)
             return false;
         }
         const Triangle3D *chunk = static_cast<const Triangle3D *>(file->buffer);
-        for (uint16_t i = 0; i < chunk_count; i++)
+        for (size_t i = 0; i < chunk_count; i++)
         {
             Triangle3D tri = chunk[i];
             tri.wireframe = wireframe;
-            if (!storeTriangle((uint16_t)(done + i), tri))
+            if (!storeTriangle((size_t)(done + i), tri))
             {
                 if (local_file)
                     storageFileClose(file);
@@ -672,7 +672,7 @@ bool Sprite3D::fromPath(const char *path, bool wireframe)
         return false;
     }
 
-    uint16_t max_triangles = file_size / sizeof(Triangle3D);
+    size_t max_triangles = file_size / sizeof(Triangle3D);
     if (max_triangles > ENGINE_MAX_TRIANGLES_PER_SPRITE)
     {
         max_triangles = ENGINE_MAX_TRIANGLES_PER_SPRITE;
@@ -693,7 +693,7 @@ bool Sprite3D::fromPath(const char *path, bool wireframe)
         return false;
     }
 
-    uint16_t count = bytes / sizeof(Triangle3D);
+    size_t count = bytes / sizeof(Triangle3D);
 
     if (!reserveExtra(count))
     {
@@ -702,7 +702,7 @@ bool Sprite3D::fromPath(const char *path, bool wireframe)
         return false;
     }
 
-    for (uint16_t i = 0; i < count; i++)
+    for (size_t i = 0; i < count; i++)
     {
         buf[i].wireframe = wireframe;
         if (!addTriangle(buf[i]))
@@ -1068,7 +1068,7 @@ bool Sprite3D::shareTexture(const Sprite3D *source)
     return true;
 }
 
-bool Sprite3D::getTriangleUVs(uint16_t index, float uv[6]) const
+bool Sprite3D::getTriangleUVs(size_t index, float uv[6]) const
 {
     if (!uv || index >= uvTriangleCount || uvTriangleCount != triangle_count)
         return false;
@@ -1157,14 +1157,14 @@ bool Sprite3D::getTexture(void *buffer, size_t buffer_size) const
     return false;
 }
 
-bool Sprite3D::getTriangle(uint16_t index, Triangle3D &out) const
+bool Sprite3D::getTriangle(size_t index, Triangle3D &out) const
 {
     if (index >= triangle_count)
         return false;
     return loadTriangle(index, out);
 }
 
-bool Sprite3D::getTriangle(uint16_t index, float &x1, float &y1, float &z1,
+bool Sprite3D::getTriangle(size_t index, float &x1, float &y1, float &z1,
                            float &x2, float &y2, float &z2,
                            float &x3, float &y3, float &z3, uint16_t &color, bool &wireframe) const
 {
@@ -1185,12 +1185,12 @@ bool Sprite3D::getTriangle(uint16_t index, float &x1, float &y1, float &z1,
     return true;
 }
 
-bool Sprite3D::getWorldTriangle(uint16_t index, Triangle3D &out) const
+bool Sprite3D::getWorldTriangle(size_t index, Triangle3D &out) const
 {
     return getWorldTriangles(index, &out, 1);
 }
 
-bool Sprite3D::getWorldTriangles(uint16_t first, Triangle3D *out, uint16_t count) const
+bool Sprite3D::getWorldTriangles(size_t first, Triangle3D *out, size_t count) const
 {
     if (!out || first >= triangle_count || count == 0 || count > triangle_count - first)
         return false;
@@ -1202,9 +1202,9 @@ bool Sprite3D::getWorldTriangles(uint16_t first, Triangle3D *out, uint16_t count
     {
         if (!storageFile)
             return false;
-        for (uint16_t i = 0; i < count; i++)
+        for (size_t i = 0; i < count; i++)
         {
-            if (!loadTriangle((uint16_t)(first + i), out[i]))
+            if (!loadTriangle((size_t)(first + i), out[i]))
                 return false;
         }
         loaded = true;
@@ -1230,7 +1230,7 @@ bool Sprite3D::getWorldTriangles(uint16_t first, Triangle3D *out, uint16_t count
 
     if (rotation_y == 0.0f && scale_factor == 1.0f)
     {
-        for (uint16_t i = 0; i < count; ++i)
+        for (size_t i = 0; i < count; ++i)
         {
             Triangle3D &t = out[i];
             t.x1 += position.x;
@@ -1248,7 +1248,7 @@ bool Sprite3D::getWorldTriangles(uint16_t first, Triangle3D *out, uint16_t count
 
     const float cos_a = cosf(rotation_y);
     const float sin_a = sinf(rotation_y);
-    for (uint16_t i = 0; i < count; ++i)
+    for (size_t i = 0; i < count; ++i)
     {
         Triangle3D &t = out[i];
         transformVertex(t.x1, t.y1, t.z1, cos_a, sin_a, t.x1, t.y1, t.z1);
@@ -1258,7 +1258,7 @@ bool Sprite3D::getWorldTriangles(uint16_t first, Triangle3D *out, uint16_t count
     return true;
 }
 
-bool Sprite3D::getTransformedTriangle(uint16_t index, const Vector &camera_pos, Triangle3D &out, float camera_height) const
+bool Sprite3D::getTransformedTriangle(size_t index, const Vector &camera_pos, Triangle3D &out, float camera_height) const
 {
     if (!getWorldTriangle(index, out))
         return false;
@@ -1335,7 +1335,7 @@ bool Sprite3D::initializeAsTree(Vector pos, float height, uint16_t color, bool w
     return createTree(height, color, wireframe);
 }
 
-bool Sprite3D::loadTriangle(uint16_t index, Triangle3D &out) const
+bool Sprite3D::loadTriangle(size_t index, Triangle3D &out) const
 {
 #ifdef ENGINE_ALLOW_STORAGE_SPRITES
     if (storageTriangles)
@@ -1359,9 +1359,9 @@ bool Sprite3D::loadTriangle(uint16_t index, Triangle3D &out) const
     return true;
 }
 
-bool Sprite3D::reserveExtra(uint16_t extra)
+bool Sprite3D::reserveExtra(size_t extra)
 {
-    return reserveTriangles((uint16_t)(triangle_count + extra));
+    return reserveTriangles((size_t)(triangle_count + extra));
 }
 
 void Sprite3D::positionSet(float x, float y, float z)
@@ -1371,7 +1371,7 @@ void Sprite3D::positionSet(float x, float y, float z)
     position.z = z;
 }
 
-bool Sprite3D::reserveTriangles(uint16_t count)
+bool Sprite3D::reserveTriangles(size_t count)
 {
 #ifdef ENGINE_ALLOW_STORAGE_SPRITES
     if (storageTriangles)
@@ -1393,7 +1393,7 @@ bool Sprite3D::reserveTriangles(uint16_t count)
             return false;
         const TrianglePSRAM replacement(base);
         Triangle3D t;
-        for (uint16_t i = 0; i < triangle_count; i++)
+        for (size_t i = 0; i < triangle_count; i++)
         {
             if (!psramTriangles.at(i).read(t) || !replacement.at(i).set(t))
                 return false;
@@ -1419,7 +1419,7 @@ bool Sprite3D::reserveTriangles(uint16_t count)
 void Sprite3D::setWireframe(bool wireframe)
 {
     Triangle3D t;
-    for (uint16_t i = 0; i < triangle_count; i++)
+    for (size_t i = 0; i < triangle_count; i++)
     {
         if (loadTriangle(i, t))
         {
@@ -1429,7 +1429,7 @@ void Sprite3D::setWireframe(bool wireframe)
     }
 }
 
-bool Sprite3D::storeTriangle(uint16_t index, const Triangle3D &triangle)
+bool Sprite3D::storeTriangle(size_t index, const Triangle3D &triangle)
 {
 #ifdef ENGINE_ALLOW_STORAGE_SPRITES
     if (storageTriangles)
@@ -1455,7 +1455,7 @@ bool Sprite3D::toPath(const char *path) const
     Triangle3D *buf = ENGINE_MEM_NEW Triangle3D[triangle_count];
     if (!buf)
         return false;
-    for (uint16_t i = 0; i < triangle_count; i++)
+    for (size_t i = 0; i < triangle_count; i++)
     {
         if (!loadTriangle(i, buf[i]))
         {
@@ -1521,14 +1521,14 @@ void Sprite3D::transformVertex(float x, float y, float z, float cos_a, float sin
     out_z = z + position.y;
 }
 
-bool Sprite3D::updateTriangle(uint16_t index, const Triangle3D &triangle)
+bool Sprite3D::updateTriangle(size_t index, const Triangle3D &triangle)
 {
     if (index >= triangle_count)
         return false;
     return storeTriangle(index, triangle);
 }
 
-bool Sprite3D::updateTriangle(uint16_t index, float x1, float y1, float z1,
+bool Sprite3D::updateTriangle(size_t index, float x1, float y1, float z1,
                               float x2, float y2, float z2,
                               float x3, float y3, float z3, uint16_t color, bool wireframe)
 {
