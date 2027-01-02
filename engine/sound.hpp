@@ -1,4 +1,5 @@
 #pragma once
+#include <stdint.h>
 #include "../engine_config.hpp"
 
 typedef struct
