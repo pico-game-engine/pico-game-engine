@@ -18,6 +18,7 @@ Pico Game Engine provides a complete framework for building games on microcontro
 
 ### Features
 - 2D sprite rendering with 8-bit palette and 16-bit RGB565 bitmap support
+- Scrolling tile layers with one-byte IDs and clipped drawing
 - Software 3D rasterizer with perspective projection, back-face culling, and painter's-algorithm depth sorting
 - Pre-built 3D shapes: humanoid, tree, house, pillar, cube, cylinder, sphere, wall, and triangular prism
 - First-person and third-person camera modes
@@ -147,6 +148,28 @@ Controls the 3D view. Supports `CAMERA_FIRST_PERSON` and `CAMERA_THIRD_PERSON` p
 A C++ wrapper over all LCD macros. All drawing methods accept either a `Vector` or raw `int16_t` coordinates.
 
 Available operations: `fillScreen`, `pixel`, `line`, `circle`, `fillCircle`, `rectangle`, `fillRectangle`, `triangle`, `fillTriangle`, `image` (8-bit and 16-bit), `text`, `swap`.
+
+#### `TileLayer`
+Include `engine/tile_layer.hpp` to draw a scrolling grid of square tiles. Each row runs left to right. One byte stores each cell. ID 0 leaves the screen unchanged, and IDs 1–255 select consecutive tiles in a packed bitmap bank. Each tile contains its own rows of opaque 8-bit or RGB565 pixels.
+
+```cpp
+#include "engine/tile_layer.hpp"
+
+void drawFloor(Draw &draw, int32_t cameraX)
+{
+    static const uint8_t cells[] = {1, 2, 0, 1, 2, 1};
+    static const uint16_t art[] = {
+        0xffff, 0x07e0, 0x07e0, 0xffff, // tile 1, 2 x 2 pixels
+        0x001f, 0x001f, 0x001f, 0x001f  // tile 2
+    };
+    TileLayer floor(cells, sizeof(cells), 3, 2, 2); // columns, rows, tile size
+    floor.render(draw, art, sizeof(art) / sizeof(art[0]), -cameraX, 0);
+}
+```
+
+The layer borrows its cells. Keep them alive for as long as you use the layer. `tileAt(column, row)` uses zero-based coordinates and returns 0 outside the map. A short cell buffer or a zero dimension makes the layer empty.
+
+Pass the number of **pixels** in the bank and the screen position of the top-left map corner to `render`. Missing or incomplete tiles are skipped. The renderer clips to the display and allocates no heap memory. Draw a distant layer at half the horizontal offset, then draw the floor and actors at the full offset for parallax. Call `swap()` after the whole frame is ready.
 
 #### `Image`
 A 2D bitmap sprite backed by an in-memory pointer or a file path. Supports 8-bit palette and 16-bit RGB565 formats.
